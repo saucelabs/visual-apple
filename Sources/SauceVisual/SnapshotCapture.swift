@@ -24,7 +24,9 @@ internal enum SnapshotCapture {
         #endif
         // Screenshot first, so it shows the screen as it was when the check was called.
         let screenshot = Screenshot.capture()
-        var request = try options.resolve(running: CurrentTest.shared.identity, screenshot: screenshot)
+        var request = try options.resolve(
+            running: CurrentTest.shared.identity, screenshot: screenshot, statusBar: StatusBar.frame(screenshot: screenshot)
+        )
         #if os(iOS)
         request.appId = AppUnderTest.bundleId
         #endif
@@ -72,6 +74,39 @@ internal enum SnapshotCapture {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw VisualError.invalidSnapshotName }
         return trimmed
+    }
+}
+
+/// The iOS status bar, ignored on every check.
+internal enum StatusBar {
+    static let regionName = "auto: System Status Bar"
+
+    /// Read from SpringBoard, because it draws the status bar, not the app. `nil` when no bar is shown.
+    @MainActor
+    static func frame(screenshot: Screenshot.Capture) -> CGRect? {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        let scale = screenshot.scale
+        guard scale.isFinite, scale > 0 else { return nil }
+        let screen = CGSize(width: screenshot.pixelSize.width / scale, height: screenshot.pixelSize.height / scale)
+        let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars
+        let first = bars.firstMatch
+        guard first.exists else { return nil }
+        let frame = first.frame
+        if isShown(frame, screen: screen) { return frame }
+        for bar in bars.allElementsBoundByIndex.dropFirst() where bar.exists {
+            let frame = bar.frame
+            if isShown(frame, screen: screen) { return frame }
+        }
+        return nil
+        #else
+        return nil
+        #endif
+    }
+
+    /// SpringBoard also reports hidden bars, such as on an iPhone in landscape, which would ignore part of the app.
+    static func isShown(_ frame: CGRect, screen: CGSize) -> Bool {
+        abs(frame.minY) <= 1 && abs(frame.minX) <= 1 && abs(frame.width - screen.width) <= 1
+            && frame.height > 0 && frame.height < screen.height && frame.height < frame.width
     }
 }
 
