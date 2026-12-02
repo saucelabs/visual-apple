@@ -54,6 +54,20 @@ jobs:
           xcrun swift test -Xswiftc -swift-version -Xswiftc 6 \
             -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
 
+      # The consumer tests below build in Debug, and `swift test -c release` builds the package with testing enabled, which keeps internal symbols visible. 
+      # Only this step links it the way a consumer's Release build does.
+      - name: Build the source-SPM consumers in Release
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in 'iOS:iOS Simulator' 'tvOS:tvOS Simulator' 'macOS:macOS'; do
+            xcodebuild -quiet build-for-testing \
+              -project Tests/Integration/Source.xcodeproj -scheme "Consumer-${target%%:*}" \
+              -configuration Release -destination "generic/platform=${target#*:}" \
+              -derivedDataPath "build/release-${target%%:*}" CODE_SIGNING_ALLOWED=NO
+          done
+
   source-tests:
     name: source-tests (${{ matrix.family }})
     needs: package-tests

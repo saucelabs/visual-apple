@@ -2,7 +2,10 @@ import Foundation
 import XCTest
 
 /// Called by `SauceVisualLoader.c` when the SDK loads.
+/// `@usableFromInline` keeps the symbol visible to that target:
+/// Xcode links each package target on its own, and in Release a plain internal symbol is hidden from the others.
 @_cdecl("SauceVisualRegisterTestObservers")
+@usableFromInline
 internal func registerTestObservers() {
     TestObservation.register()
 }
