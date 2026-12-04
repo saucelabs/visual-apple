@@ -359,7 +359,7 @@ extension VisualCheckOptions {
     /// Reads element frames, which XCUI only allows on the main actor.
     /// - Throws: `VisualError.elementNotFound`, `.clipElementOffScreen`, or `.screenshotFailed`.
     @MainActor
-    func resolve(running test: TestIdentity, screenshot: Screenshot.Capture) throws -> SnapshotRequest {
+    func resolve(running test: TestIdentity, screenshot: Screenshot.Capture, statusBar: CGRect? = nil) throws -> SnapshotRequest {
         let size = screenshot.pixelSize
         guard screenshot.scale.isFinite, screenshot.scale > 0, size.width > 0, size.height > 0 else {
             throw VisualError.screenshotFailed
@@ -406,6 +406,12 @@ extension VisualCheckOptions {
             if let region = try pixels(region.area, name: region.name, options: region.diffingOptions) {
                 resolved.append(region)
             }
+        }
+        // Ignore the status bar. Skipped when it's outside the clip.
+        if let statusBar, let statusBarRegion = PixelRegion(
+            statusBar, scale: screenshot.scale, in: image, name: StatusBar.regionName, diffingOptions: nil
+        ) {
+            resolved.append(statusBarRegion)
         }
         return SnapshotRequest(
             test: test.overriding(testName: testName, suiteName: suiteName),

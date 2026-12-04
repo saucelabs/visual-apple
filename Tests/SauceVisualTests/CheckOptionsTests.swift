@@ -169,6 +169,37 @@ final class CheckOptionsTests: XCTestCase, @unchecked Sendable {
         XCTAssertEqual(request.diffingMethod, .balanced)
     }
 
+    @MainActor
+    func testStatusBarIsIgnoredAfterTheCallersRegions() throws {
+        let options = VisualCheckOptions(ignoreRegions: [CGRect(x: 0, y: 100, width: 10, height: 10)])
+        let request = try options.resolve(
+            running: TestIdentity(), screenshot: screenshot, statusBar: CGRect(x: 0, y: 0, width: 402, height: 54)
+        )
+        XCTAssertEqual(request.regions, [region(0, 300, 30, 30), region(0, 0, 1206, 162, name: "auto: System Status Bar")])
+    }
+
+    func testStatusBarOutsideTheClipIsDropped() {
+        let bar = CGRect(x: 0, y: 0, width: 402, height: 54)
+        XCTAssertNil(PixelRegion(bar, scale: 3, in: CGRect(x: 0, y: 600, width: 1206, height: 300), name: nil, diffingOptions: nil))
+        XCTAssertEqual(PixelRegion(bar, scale: 3, in: CGRect(x: 0, y: 81, width: 1206, height: 300), name: nil, diffingOptions: nil),
+                       region(0, 0, 1206, 81))
+    }
+
+    func testStatusBarFollowsWebDriverAgentRules() {
+        let iPhone = CGSize(width: 402, height: 874)
+        XCTAssertTrue(StatusBar.isShown(CGRect(x: 0, y: 0, width: 402, height: 54), screen: iPhone))
+        XCTAssertTrue(StatusBar.isShown(CGRect(x: 0, y: 0, width: 1210, height: 32), screen: CGSize(width: 1210, height: 834)),
+                      "iPad in landscape")
+        let landscape = CGSize(width: 874, height: 402)
+        XCTAssertFalse(StatusBar.isShown(CGRect(x: 0, y: 0, width: 54, height: 402), screen: landscape))
+        XCTAssertFalse(StatusBar.isShown(CGRect(x: 402, y: 0, width: 0, height: 874), screen: landscape))
+        XCTAssertFalse(StatusBar.isShown(.zero, screen: iPhone))
+        XCTAssertFalse(StatusBar.isShown(CGRect(x: 0, y: 20, width: 402, height: 54), screen: iPhone), "Not at the top")
+        XCTAssertFalse(StatusBar.isShown(CGRect(x: 0, y: 0, width: 300, height: 54), screen: iPhone), "Not full width")
+        XCTAssertFalse(StatusBar.isShown(CGRect(x: 0, y: 0, width: 402, height: 874), screen: iPhone), "The whole screen")
+        XCTAssertFalse(StatusBar.isShown(CGRect(x: 0, y: 0, width: 402, height: 200), screen: iPhone), "Too tall for a status bar")
+    }
+
     func testRequestIsSentAsSnapshotInput() async throws {
         let request = SnapshotRequest(
             regions: [region(0, 0, 1206, 60), region(30, 300, 150, 150, name: "logo", diffingOptions: [.visual, .position])],
