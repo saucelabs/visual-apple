@@ -88,12 +88,9 @@ internal enum StatusBar {
         let scale = screenshot.scale
         guard scale.isFinite, scale > 0 else { return nil }
         let screen = CGSize(width: screenshot.pixelSize.width / scale, height: screenshot.pixelSize.height / scale)
-        let bars = XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars
-        let first = bars.firstMatch
-        guard first.exists else { return nil }
-        let frame = first.frame
-        if isShown(frame, screen: screen) { return frame }
-        for bar in bars.allElementsBoundByIndex.dropFirst() where bar.exists {
+        // SpringBoard reports hidden bars too, so take the first one that's actually shown.
+        for bar in XCUIApplication(bundleIdentifier: "com.apple.springboard").statusBars.allElementsBoundByIndex
+        where bar.exists {
             let frame = bar.frame
             if isShown(frame, screen: screen) { return frame }
         }
@@ -103,10 +100,20 @@ internal enum StatusBar {
         #endif
     }
 
+    /// How far, in points, a frame may be from the screen's top edge and width and still count.
+    private static let edgeTolerance: CGFloat = 1
+
+    /// A stale or bogus frame shouldn't blank the top of the app.
+    private static let maxHeightFraction: CGFloat = 0.15
+
     /// SpringBoard also reports hidden bars, such as on an iPhone in landscape, which would ignore part of the app.
     static func isShown(_ frame: CGRect, screen: CGSize) -> Bool {
-        abs(frame.minY) <= 1 && abs(frame.minX) <= 1 && abs(frame.width - screen.width) <= 1
-            && frame.height > 0 && frame.height < screen.height && frame.height < frame.width
+        abs(frame.minX) <= edgeTolerance
+            && abs(frame.minY) <= edgeTolerance
+            && abs(frame.width - screen.width) <= edgeTolerance
+            && frame.height > 0
+            && frame.height <= screen.height * maxHeightFraction
+            && frame.height < frame.width
     }
 }
 

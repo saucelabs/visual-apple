@@ -197,6 +197,7 @@ final class CheckOptionsTests: XCTestCase, @unchecked Sendable {
         XCTAssertFalse(StatusBar.isShown(CGRect(x: 0, y: 20, width: 402, height: 54), screen: iPhone), "Not at the top")
         XCTAssertFalse(StatusBar.isShown(CGRect(x: 0, y: 0, width: 300, height: 54), screen: iPhone), "Not full width")
         XCTAssertFalse(StatusBar.isShown(CGRect(x: 0, y: 0, width: 402, height: 874), screen: iPhone), "The whole screen")
+        XCTAssertFalse(StatusBar.isShown(CGRect(x: 0, y: 0, width: 402, height: 200), screen: iPhone), "Too tall for a status bar")
     }
 
     func testRequestIsSentAsSnapshotInput() async throws {
